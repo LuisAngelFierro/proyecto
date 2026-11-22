@@ -1,5 +1,5 @@
 renderers match
-mapa 0, meta 15: 789 episodios | primeros 10: [1, 2, 17, 4, 3, 4, 4, 8, 2, 1] | ultimos 10: [2, 2, 1, 2, 2, 6, 6, 5, 4, 7] | promedio primeros 4.6 -> ultimos 3.7
-mapa 1, meta 15: 939 episodios | primeros 10: [1, 1, 1, 1, 8, 4, 3, 1, 1, 2] | ultimos 10: [10, 5, 2, 3, 6, 2, 1, 2, 1, 5] | promedio primeros 2.3 -> ultimos 3.7
-mapa 2, meta 15: 916 episodios | primeros 10: [1, 1, 1, 1, 8, 4, 3, 1, 1, 63] | ultimos 10: [6, 5, 7, 3, 6, 9, 10, 1, 6, 3] | promedio primeros 8.4 -> ultimos 5.6
-mapa 3, meta 12: 322 episodios | primeros 10: [63, 18, 63, 63, 5, 12, 63, 2, 63, 63] | ultimos 10: [6, 7, 13, 4, 5, 2, 3, 11, 1, 9] | promedio primeros 41.5 -> ultimos 6.1
+mapa 0, meta 15: 787 episodios | primeros 10: [1, 2, 11, 4, 5, 3, 4, 4, 7, 1] | ultimos 10: [4, 2, 2, 1, 2, 2, 6, 6, 5, 4] | promedio primeros 4.2 -> ultimos 3.4
+mapa 1, meta 15: 927 episodios | primeros 10: [1, 1, 1, 1, 7, 63, 3, 3, 2, 1] | ultimos 10: [3, 7, 7, 10, 5, 2, 3, 6, 2, 1] | promedio primeros 8.3 -> ultimos 4.6
+mapa 2, meta 15: 906 episodios | primeros 10: [1, 1, 1, 1, 7, 63, 3, 4, 1, 1] | ultimos 10: [1, 2, 6, 5, 7, 3, 6, 9, 10, 1] | promedio primeros 8.3 -> ultimos 5.0
+mapa 3, meta 12: 370 episodios | primeros 10: [25, 63, 63, 20, 26, 48, 4, 12, 5, 17] | ultimos 10: [10, 2, 10, 5, 9, 3, 9, 12, 11, 10] | promedio primeros 28.3 -> ultimos 8.1

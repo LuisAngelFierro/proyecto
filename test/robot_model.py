@@ -7,7 +7,8 @@ step trigger fires, the core does one of two things:
 * if the configuration (goal cell + map) changed, or right after reset, it
   forgets everything it learned and places the robot on a random free cell;
 * otherwise it takes one decision: it looks one step ahead in the four
-  directions, updates the value of the current cell with the best of them
+  directions (in a random order, so ties are broken at random), updates the
+  value of the current cell with the best of them
   (Real-Time Dynamic Programming / value-based reinforcement learning) and
   moves, exploring a random direction 1 time in 8.
 
@@ -104,9 +105,12 @@ class RobotCore:
         walls, goal, s, lf = self.walls, self.goal, self.robot, self.lfsr
         nxt = [next_cell(s, a, walls) for a in range(4)]
         qs = [GOAL_REWARD if sp == goal else gamma(self.V[sp]) for sp in nxt]
-        best_q, best_a = qs[0], 0
-        for a in (1, 2, 3):
-            if qs[a] > best_q or (qs[a] == best_q and (lf >> a) & 1):
+        # The four directions are evaluated in a random order (i XOR lfsr[1:0]);
+        # the first one evaluated wins ties.
+        order = [i ^ (lf & 3) for i in range(4)]
+        best_q, best_a = qs[order[0]], order[0]
+        for a in order[1:]:
+            if qs[a] > best_q:
                 best_q, best_a = qs[a], a
         explore = ((lf >> 4) & 7) == 0
         act = (lf >> 7) & 3 if explore else best_a

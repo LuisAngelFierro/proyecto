@@ -23,7 +23,8 @@ step it looks one move ahead in the four directions (north, south, east, west):
 - hitting a wall or the border keeps the robot in place.
 
 The value of the current cell becomes the best of the four (a Bellman backup, as in Real-Time Dynamic Programming),
-and the robot moves in that best direction. One time in eight it takes a random direction instead (exploration,
+and the robot moves in that best direction. The four directions are checked in a random order, so ties are broken
+at random and an untrained robot does not drift to one side. One time in eight it takes a random direction instead (exploration,
 drawn from a 12-bit LFSR). When it reaches the goal, or after 63 steps, a new episode starts from a random free
 cell. Values spread out from the goal and the episodes get shorter: in simulation, after learning the average episode is
 3.4 steps on the empty map (shortest path 3.2), about 10 times shorter than a random walk.

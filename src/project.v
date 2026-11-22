@@ -249,9 +249,12 @@ module rr_core (
   wire        explore  = (lfsr[6:4] == 3'd0);
   wire [1:0]  act      = explore ? lfsr[8:7] : best_a;
 
-  // One next-cell unit: direction a_idx while evaluating, the chosen action when deciding
+  // The four directions are evaluated in a random order (a_idx XOR lfsr[1:0]) and the
+  // first one evaluated wins ties, so while nothing is known every direction is equally
+  // likely. One next-cell unit serves both the evaluation and the move.
   wire        busy     = (state != S_IDLE);
-  wire [1:0]  dir_sel  = (state == S_DECIDE) ? act : a_idx;
+  wire [1:0]  eval_dir = a_idx ^ lfsr[1:0];
+  wire [1:0]  dir_sel  = (state == S_DECIDE) ? act : eval_dir;
   wire [3:0]  next_sp  = next_cell(robot, dir_sel, walls);
 
   // One shared read port: the learning core uses it only during horizontal blanking
@@ -321,10 +324,10 @@ module rr_core (
           end
         end
 
-        S_EVAL: begin  // look one step ahead in direction a_idx
-          if ((a_idx == 2'd0) || (eval_q > best_q) || ((eval_q == best_q) && lfsr[{2'b00, a_idx}])) begin
+        S_EVAL: begin  // look one step ahead in direction eval_dir
+          if ((a_idx == 2'd0) || (eval_q > best_q)) begin
             best_q <= eval_q;
-            best_a <= a_idx;
+            best_a <= eval_dir;
           end
           if (a_idx == 2'd3) state <= S_DECIDE;
           a_idx <= a_idx + 2'd1;
