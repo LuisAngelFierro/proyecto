@@ -22,8 +22,8 @@ MAPS = (
     0x0700,  # 2: wall with a door on the right (cells 8, 9, 10)
     0xE070,  # 3: zigzag / snake (cells 4, 5, 6, 13, 14, 15)
 )
-LFSR_SEED = 0xACE1
-GOAL_REWARD = 31
+LFSR_SEED = 0xACE
+GOAL_REWARD = 15
 MAX_STEPS = 63
 
 N, S, E, W = 0, 1, 2, 3
@@ -31,9 +31,9 @@ ACTION_NAMES = ("N", "S", "E", "W")
 
 
 def lfsr_next(x):
-    """16-bit Fibonacci LFSR, polynomial x^16 + x^15 + x^13 + x^4 + 1."""
-    fb = ((x >> 15) ^ (x >> 14) ^ (x >> 12) ^ (x >> 3)) & 1
-    return ((x << 1) | fb) & 0xFFFF
+    """12-bit Fibonacci LFSR, polynomial x^12 + x^11 + x^10 + x^4 + 1 (period 4095)."""
+    fb = ((x >> 11) ^ (x >> 10) ^ (x >> 9) ^ (x >> 3)) & 1
+    return ((x << 1) | fb) & 0xFFF
 
 
 def gamma(v):
@@ -83,10 +83,9 @@ class RobotCore:
 
     def _respawn(self):
         walls, goal = self.walls, self.goal
-        c, k = self.lfsr & 15, 0
-        while (((walls >> c) & 1) or c == goal) and k < 15:
+        c = self.lfsr & 15
+        while ((walls >> c) & 1) or c == goal:  # every map leaves at least 9 free cells
             c = (c + 1) & 15
-            k += 1
         self.robot = c
         self.steps = 0
         self.lfsr = lfsr_next(self.lfsr)
@@ -138,46 +137,47 @@ class RobotCore:
 # ----------------------------------------------------------------------------
 # VGA renderer (640x480, RGB 2-2-2), identical to the Verilog renderer.
 # ----------------------------------------------------------------------------
-BOARD_X0, BOARD_Y0, CELL = 128, 24, 96
-COL_X = (128, 224, 320, 416)
-ROW_Y = (24, 120, 216, 312)
+BOARD_X0, BOARD_Y0, CELL = 192, 96, 64
 
 
 def heat_color(v):
     if v == 0:
         return (0, 0, 1)
-    if v < 8:
+    if v < 4:
         return (0, 1, 1)
-    if v < 16:
+    if v < 8:
         return (0, 1, 2)
-    if v < 24:
+    if v < 12:
         return (0, 2, 3)
     return (1, 3, 3)
 
 
 def pixel(core, h, v):
-    """RGB (2 bits per channel) of pixel (h, v) for the current core state."""
+    """RGB (2 bits per channel) of pixel (h, v) for the current core state.
+
+    Board: 4x4 cells of 64x64 pixels at (192, 96). Status bar: v in [384, 400).
+    Written with the same bit slices as the Verilog renderer.
+    """
     if h >= 640 or v >= 480:
         return (0, 0, 0)
-    if 128 <= h < 512 and 24 <= v < 408:
-        col = 0 if h < 224 else 1 if h < 320 else 2 if h < 416 else 3
-        row = 0 if v < 120 else 1 if v < 216 else 2 if v < 312 else 3
-        lx, ly = h - COL_X[col], v - ROW_Y[row]
-        cell = row * 4 + col
-        if lx < 2 or ly < 2 or h >= 510 or v >= 406:
+    dh, dv = (h - 192) & 0x3FF, (v - 96) & 0x3FF
+    lx, ly = dh & 63, dv & 63
+    cell = ((dv >> 6) & 3) * 4 + ((dh >> 6) & 3)
+    if (dh >> 8) == 0 and (dv >> 8) == 0:
+        if lx < 2 or ly < 2 or ((dh >> 1) & 0x7F) == 0x7F or ((dv >> 1) & 0x7F) == 0x7F:
             return (1, 1, 1)
-        if cell == core.robot and 30 <= lx < 66 and 30 <= ly < 66:
+        if cell == core.robot and 20 <= lx < 44 and 20 <= ly < 44:
             return (3, 0, 3) if core.explored else (3, 3, 3)
         if cell == core.goal:
-            inner = 28 <= lx < 68 and 28 <= ly < 68
-            if 16 <= lx < 80 and 16 <= ly < 80 and not inner:
+            inner = 18 <= lx < 46 and 18 <= ly < 46
+            if 10 <= lx < 54 and 10 <= ly < 54 and not inner:
                 return (3, 3, 0)
             return (0, 3, 0)
         if (core.walls >> cell) & 1:
             return (2, 1, 0)
         return heat_color(core.V[cell])
-    if 424 <= v < 448 and 64 <= h < 568:
-        return (3, 1, 0) if (h - 64) < (core.last_len << 3) else (1, 1, 1)
+    if (dv >> 4) == 18 and (dh >> 8) == 0:
+        return (3, 1, 0) if (dh & 255) < (core.last_len << 2) else (1, 1, 1)
     return (0, 0, 0)
 
 
@@ -187,32 +187,30 @@ def render(core):
 
     hh, vv = np.meshgrid(np.arange(640), np.arange(480))
     img = np.zeros((480, 640, 3), dtype=np.uint8)
-    board = (hh >= 128) & (hh < 512) & (vv >= 24) & (vv < 408)
-    col = np.select([hh < 224, hh < 320, hh < 416], [0, 1, 2], 3)
-    row = np.select([vv < 120, vv < 216, vv < 312], [0, 1, 2], 3)
-    lx = hh - np.array(COL_X)[col]
-    ly = vv - np.array(ROW_Y)[row]
-    cell = row * 4 + col
+    dh, dv = (hh - 192) & 0x3FF, (vv - 96) & 0x3FF
+    lx, ly = dh & 63, dv & 63
+    cell = ((dv >> 6) & 3) * 4 + ((dh >> 6) & 3)
+    board = ((dh >> 8) == 0) & ((dv >> 8) == 0)
 
     vals = np.array(core.V)[cell]
-    heat = np.select([vals == 0, vals < 8, vals < 16, vals < 24], [0, 1, 2, 3], 4)
-    palette = np.array([heat_color(x) for x in (0, 1, 8, 16, 24)], dtype=np.uint8)
+    heat = np.select([vals == 0, vals < 4, vals < 8, vals < 12], [0, 1, 2, 3], 4)
+    palette = np.array([heat_color(x) for x in (0, 1, 4, 8, 12)], dtype=np.uint8)
     layer = palette[heat]
     wallbits = np.array([(core.walls >> c) & 1 for c in range(16)], dtype=bool)[cell]
     layer[wallbits] = (2, 1, 0)
     is_goal = cell == core.goal
-    inner = (lx >= 28) & (lx < 68) & (ly >= 28) & (ly < 68)
-    ring = is_goal & (lx >= 16) & (lx < 80) & (ly >= 16) & (ly < 80) & ~inner
+    inner = (lx >= 18) & (lx < 46) & (ly >= 18) & (ly < 46)
+    ring = is_goal & (lx >= 10) & (lx < 54) & (ly >= 10) & (ly < 54) & ~inner
     layer[is_goal] = (0, 3, 0)
     layer[ring] = (3, 3, 0)
-    rob = (cell == core.robot) & (lx >= 30) & (lx < 66) & (ly >= 30) & (ly < 66)
+    rob = (cell == core.robot) & (lx >= 20) & (lx < 44) & (ly >= 20) & (ly < 44)
     layer[rob] = (3, 0, 3) if core.explored else (3, 3, 3)
-    grid = (lx < 2) | (ly < 2) | (hh >= 510) | (vv >= 406)
+    grid = (lx < 2) | (ly < 2) | (((dh >> 1) & 0x7F) == 0x7F) | (((dv >> 1) & 0x7F) == 0x7F)
     layer[grid] = (1, 1, 1)
     img[board] = layer[board]
 
-    bar = (vv >= 424) & (vv < 448) & (hh >= 64) & (hh < 568)
-    filled = bar & ((hh - 64) < (core.last_len << 3))
+    bar = ((dv >> 4) == 18) & ((dh >> 8) == 0)
+    filled = bar & ((dh & 255) < (core.last_len << 2))
     img[bar] = (1, 1, 1)
     img[filled] = (3, 1, 0)
     return img

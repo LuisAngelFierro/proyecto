@@ -1,0 +1,44 @@
+/*
+ * Minimal liberty file for AREA ESTIMATES ONLY (not for fabrication).
+ * Cell areas are the real gf180mcu_fd_sc_mcu7t5v0 areas, taken from the
+ * synthesis reports of Tiny Tapeout GF projects (7-track cells: 3.92 um tall,
+ * 0.56 um sites, so every area is a multiple of 2.1952 um^2).
+ * The real flow (LibreLane on GitHub Actions) uses the full library.
+ */
+library(gf180_mini) {
+  delay_model : table_lookup;
+  time_unit : "1ns";
+  voltage_unit : "1V";
+  current_unit : "1mA";
+  capacitive_load_unit (1, pf);
+  pulling_resistance_unit : "1kohm";
+  leakage_power_unit : "1nW";
+
+  cell(INV_1)    { area : 8.7808;  pin(I)  { direction : input; } pin(ZN) { direction : output; function : "!I"; } }
+  cell(BUF_1)    { area : 13.1712; pin(I)  { direction : input; } pin(Z)  { direction : output; function : "I"; } }
+  cell(NAND2_1)  { area : 10.976;  pin(A1) { direction : input; } pin(A2) { direction : input; } pin(ZN) { direction : output; function : "!(A1&A2)"; } }
+  cell(NAND3_1)  { area : 15.3664; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(A3) { direction : input; } pin(ZN) { direction : output; function : "!(A1&A2&A3)"; } }
+  cell(NAND4_1)  { area : 19.7568; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(A3) { direction : input; } pin(A4) { direction : input; } pin(ZN) { direction : output; function : "!(A1&A2&A3&A4)"; } }
+  cell(NOR2_1)   { area : 13.1712; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(ZN) { direction : output; function : "!(A1|A2)"; } }
+  cell(NOR3_1)   { area : 17.5616; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(A3) { direction : input; } pin(ZN) { direction : output; function : "!(A1|A2|A3)"; } }
+  cell(NOR4_1)   { area : 21.952;  pin(A1) { direction : input; } pin(A2) { direction : input; } pin(A3) { direction : input; } pin(A4) { direction : input; } pin(ZN) { direction : output; function : "!(A1|A2|A3|A4)"; } }
+  cell(AND2_1)   { area : 17.5616; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(Z)  { direction : output; function : "(A1&A2)"; } }
+  cell(AND3_1)   { area : 21.952;  pin(A1) { direction : input; } pin(A2) { direction : input; } pin(A3) { direction : input; } pin(Z)  { direction : output; function : "(A1&A2&A3)"; } }
+  cell(OR2_1)    { area : 17.5616; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(Z)  { direction : output; function : "(A1|A2)"; } }
+  cell(OR3_1)    { area : 21.952;  pin(A1) { direction : input; } pin(A2) { direction : input; } pin(A3) { direction : input; } pin(Z)  { direction : output; function : "(A1|A2|A3)"; } }
+  cell(XOR2_1)   { area : 26.3424; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(Z)  { direction : output; function : "(A1^A2)"; } }
+  cell(XNOR2_1)  { area : 28.5376; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(ZN) { direction : output; function : "!(A1^A2)"; } }
+  cell(AOI21_1)  { area : 17.5616; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(B)  { direction : input; } pin(ZN) { direction : output; function : "!((A1&A2)|B)"; } }
+  cell(OAI21_1)  { area : 17.5616; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(B)  { direction : input; } pin(ZN) { direction : output; function : "!((A1|A2)&B)"; } }
+  cell(AOI22_1)  { area : 19.7568; pin(A1) { direction : input; } pin(A2) { direction : input; } pin(B1) { direction : input; } pin(B2) { direction : input; } pin(ZN) { direction : output; function : "!((A1&A2)|(B1&B2))"; } }
+  cell(OAI22_1)  { area : 21.952;  pin(A1) { direction : input; } pin(A2) { direction : input; } pin(B1) { direction : input; } pin(B2) { direction : input; } pin(ZN) { direction : output; function : "!((A1|A2)&(B1|B2))"; } }
+  cell(MUX2_2)   { area : 32.928;  pin(I0) { direction : input; } pin(I1) { direction : input; } pin(S)  { direction : input; } pin(Z)  { direction : output; function : "((I0&!S)|(I1&S))"; } }
+
+  cell(DFFQ_1) {
+    area : 65.856;
+    ff(IQ, IQN) { clocked_on : "CLK"; next_state : "D"; }
+    pin(CLK) { direction : input; clock : true; }
+    pin(D)   { direction : input; }
+    pin(Q)   { direction : output; function : "IQ"; }
+  }
+}

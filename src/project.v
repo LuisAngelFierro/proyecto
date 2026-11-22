@@ -75,7 +75,7 @@ module tt_um_luisangelfierro_robot_rl (
 
   // ------------------------------------------------------------------ learning core
   wire [3:0]  pix_cell;
-  wire [4:0]  pix_val;
+  wire [3:0]  pix_val;
   wire [3:0]  robot;
   wire [3:0]  goal;
   wire [15:0] walls;
@@ -117,7 +117,7 @@ module tt_um_luisangelfierro_robot_rl (
       .walls     (walls),
       .last_len  (last_len),
       .explored  (explored),
-      .cell      (pix_cell),
+      .cell_idx  (pix_cell),
       .r         (red),
       .g         (green),
       .b         (blue)
@@ -178,7 +178,7 @@ module rr_core (
     input  wire        trigger,
     input  wire [5:0]  cfg_in,    // {map[1:0], goal[3:0]}
     input  wire [3:0]  pix_idx,   // cell the renderer wants to read
-    output wire [4:0]  pix_val,   // value of that cell
+    output wire [3:0]  pix_val,   // value of that cell
     output reg  [3:0]  robot,
     output wire [3:0]  goal,
     output wire [15:0] walls,
@@ -189,20 +189,19 @@ module rr_core (
     output reg         explored
 );
   localparam [1:0] S_IDLE = 2'd0, S_EVAL = 2'd1, S_DECIDE = 2'd2, S_RESP = 2'd3;
-  localparam [4:0] GOAL_REWARD = 5'd31;
+  localparam [3:0] GOAL_REWARD = 4'd15;
   localparam [5:0] MAX_STEPS = 6'd63;
 
-  reg [79:0] vtab;          // 16 cells x 5-bit learned value
+  reg [63:0] vtab;          // 16 cells x 4-bit learned value
   reg [5:0]  cfg;
   reg        need_respawn;
   reg [1:0]  state;
   reg [1:0]  a_idx;
-  reg [4:0]  best_q;
+  reg [3:0]  best_q;
   reg [1:0]  best_a;
   reg [5:0]  steps;
-  reg [15:0] lfsr;
+  reg [11:0] lfsr;
   reg [3:0]  resp_c;
-  reg [3:0]  resp_k;
 
   assign goal = cfg[3:0];
 
@@ -235,66 +234,69 @@ module rr_core (
     end
   endfunction
 
-  // Discount factor 7/8: v - v/8
-  function [4:0] gamma;
-    input [4:0] v;
+  // Discount factor 7/8: v - v/8 (for 4-bit values v/8 is just the top bit)
+  function [3:0] gamma;
+    input [3:0] v;
     begin
-      gamma = v - {3'b000, v[4:3]};
+      gamma = v - {3'b000, v[3]};
     end
   endfunction
 
-  wire [15:0] lfsr_next = {lfsr[14:0], lfsr[15] ^ lfsr[14] ^ lfsr[12] ^ lfsr[3]};
+  // 12-bit LFSR, x^12 + x^11 + x^10 + x^4 + 1 (period 4095)
+  wire [11:0] lfsr_next = {lfsr[10:0], lfsr[11] ^ lfsr[10] ^ lfsr[9] ^ lfsr[3]};
+
+  // Exploration and the chosen action
+  wire        explore  = (lfsr[6:4] == 3'd0);
+  wire [1:0]  act      = explore ? lfsr[8:7] : best_a;
+
+  // One next-cell unit: direction a_idx while evaluating, the chosen action when deciding
+  wire        busy     = (state != S_IDLE);
+  wire [1:0]  dir_sel  = (state == S_DECIDE) ? act : a_idx;
+  wire [3:0]  next_sp  = next_cell(robot, dir_sel, walls);
 
   // One shared read port: the learning core uses it only during horizontal blanking
-  wire        busy     = (state != S_IDLE);
-  wire [3:0]  eval_sp  = next_cell(robot, a_idx, walls);
-  wire [3:0]  rd_idx   = busy ? eval_sp : pix_idx;
-  reg  [4:0]  rd_val;
+  wire [3:0]  rd_idx   = busy ? next_sp : pix_idx;
+  reg  [3:0]  rd_val;
   always @(*) begin
     case (rd_idx)
-      4'd0:    rd_val = vtab[4:0];
-      4'd1:    rd_val = vtab[9:5];
-      4'd2:    rd_val = vtab[14:10];
-      4'd3:    rd_val = vtab[19:15];
-      4'd4:    rd_val = vtab[24:20];
-      4'd5:    rd_val = vtab[29:25];
-      4'd6:    rd_val = vtab[34:30];
-      4'd7:    rd_val = vtab[39:35];
-      4'd8:    rd_val = vtab[44:40];
-      4'd9:    rd_val = vtab[49:45];
-      4'd10:   rd_val = vtab[54:50];
-      4'd11:   rd_val = vtab[59:55];
-      4'd12:   rd_val = vtab[64:60];
-      4'd13:   rd_val = vtab[69:65];
-      4'd14:   rd_val = vtab[74:70];
-      default: rd_val = vtab[79:75];
+      4'd0:    rd_val = vtab[3:0];
+      4'd1:    rd_val = vtab[7:4];
+      4'd2:    rd_val = vtab[11:8];
+      4'd3:    rd_val = vtab[15:12];
+      4'd4:    rd_val = vtab[19:16];
+      4'd5:    rd_val = vtab[23:20];
+      4'd6:    rd_val = vtab[27:24];
+      4'd7:    rd_val = vtab[31:28];
+      4'd8:    rd_val = vtab[35:32];
+      4'd9:    rd_val = vtab[39:36];
+      4'd10:   rd_val = vtab[43:40];
+      4'd11:   rd_val = vtab[47:44];
+      4'd12:   rd_val = vtab[51:48];
+      4'd13:   rd_val = vtab[55:52];
+      4'd14:   rd_val = vtab[59:56];
+      default: rd_val = vtab[63:60];
     endcase
   end
   assign pix_val = rd_val;
 
-  wire [4:0]  eval_q   = (eval_sp == goal) ? GOAL_REWARD : gamma(rd_val);
-
-  wire        explore  = (lfsr[6:4] == 3'd0);
-  wire [1:0]  act      = explore ? lfsr[8:7] : best_a;
-  wire [3:0]  act_sp   = next_cell(robot, act, walls);
+  wire [3:0]  eval_q   = (next_sp == goal) ? GOAL_REWARD : gamma(rd_val);
   wire [5:0]  steps_nx = steps + 6'd1;
   wire        resp_bad = walls[resp_c] || (resp_c == goal);
 
   integer i;
   always @(posedge clk) begin
     if (!rst_n) begin
-      vtab         <= 80'd0;
+      vtab         <= 64'd0;
       cfg          <= 6'd0;
       need_respawn <= 1'b1;
       state        <= S_IDLE;
       a_idx        <= 2'd0;
-      best_q       <= 5'd0;
+      best_q       <= 4'd0;
       best_a       <= 2'd0;
       steps        <= 6'd0;
       last_len     <= 6'd0;
-      lfsr         <= 16'hACE1;
+      lfsr         <= 12'hACE;
       resp_c       <= 4'd0;
-      resp_k       <= 4'd0;
       robot        <= 4'd0;
       last_act     <= 2'd0;
       step_tgl     <= 1'b0;
@@ -306,12 +308,11 @@ module rr_core (
           if (trigger) begin
             if (need_respawn || (cfg_in != cfg)) begin
               if (cfg_in != cfg) begin
-                vtab <= 80'd0;     // new goal or map: forget everything
+                vtab <= 64'd0;     // new goal or map: forget everything
                 cfg  <= cfg_in;
               end
               need_respawn <= 1'b0;
               resp_c       <= lfsr[3:0];
-              resp_k       <= 4'd0;
               state        <= S_RESP;
             end else begin
               a_idx <= 2'd0;
@@ -321,7 +322,7 @@ module rr_core (
         end
 
         S_EVAL: begin  // look one step ahead in direction a_idx
-          if ((a_idx == 2'd0) || (eval_q > best_q) || ((eval_q == best_q) && lfsr[a_idx])) begin
+          if ((a_idx == 2'd0) || (eval_q > best_q) || ((eval_q == best_q) && lfsr[{2'b00, a_idx}])) begin
             best_q <= eval_q;
             best_a <= a_idx;
           end
@@ -331,22 +332,20 @@ module rr_core (
 
         S_DECIDE: begin  // learn, then move (exploring 1 time in 8)
           for (i = 0; i < 16; i = i + 1)
-            if (robot == i[3:0]) vtab[i*5 +: 5] <= best_q;
+            if (robot == i[3:0]) vtab[i*4 +: 4] <= best_q;
           lfsr     <= lfsr_next;
           last_act <= act;
           step_tgl <= ~step_tgl;
           explored <= explore;
-          robot    <= act_sp;
-          if (act_sp == goal) begin
+          robot    <= next_sp;
+          if (next_sp == goal) begin
             last_len <= steps_nx;
             goal_tgl <= ~goal_tgl;
             resp_c   <= lfsr_next[3:0];
-            resp_k   <= 4'd0;
             state    <= S_RESP;
           end else if (steps_nx == MAX_STEPS) begin
             last_len <= MAX_STEPS;
             resp_c   <= lfsr_next[3:0];
-            resp_k   <= 4'd0;
             state    <= S_RESP;
           end else begin
             steps <= steps_nx;
@@ -354,10 +353,9 @@ module rr_core (
           end
         end
 
-        default: begin  // S_RESP: place the robot on a random free cell
-          if (resp_bad && (resp_k != 4'd15)) begin
+        default: begin  // S_RESP: place the robot on a random free cell (every map has 9+)
+          if (resp_bad) begin
             resp_c <= resp_c + 4'd1;
-            resp_k <= resp_k + 4'd1;
           end else begin
             robot <= resp_c;
             steps <= 6'd0;
@@ -371,42 +369,40 @@ module rr_core (
 endmodule
 
 // ============================================================================
-// Renderer: board 4x4 cells of 96x96 pixels at (128, 24), status bar below
+// Renderer: board 4x4 cells of 64x64 pixels at (192, 96), status bar below.
+// Power-of-two cells: row, column and position inside the cell are plain bit
+// slices of (h - 192) and (v - 96), which keeps the logic small.
 // ============================================================================
 module rr_render (
     input  wire [9:0]  h,
     input  wire [9:0]  v,
     input  wire        display_on,
-    input  wire [4:0]  val,
+    input  wire [3:0]  val,
     input  wire [3:0]  robot,
     input  wire [3:0]  goal,
     input  wire [15:0] walls,
     input  wire [5:0]  last_len,
     input  wire        explored,
-    output wire [3:0]  cell,
+    output wire [3:0]  cell_idx,
     output reg  [1:0]  r,
     output reg  [1:0]  g,
     output reg  [1:0]  b
 );
-  wire [1:0] col = (h < 10'd224) ? 2'd0 : (h < 10'd320) ? 2'd1 : (h < 10'd416) ? 2'd2 : 2'd3;
-  wire [1:0] row = (v < 10'd120) ? 2'd0 : (v < 10'd216) ? 2'd1 : (v < 10'd312) ? 2'd2 : 2'd3;
-  wire [9:0] col_x = (col == 2'd0) ? 10'd128 : (col == 2'd1) ? 10'd224 : (col == 2'd2) ? 10'd320 : 10'd416;
-  wire [9:0] row_y = (row == 2'd0) ? 10'd24 : (row == 2'd1) ? 10'd120 : (row == 2'd2) ? 10'd216 : 10'd312;
-  wire [9:0] lx = h - col_x;
-  wire [9:0] ly = v - row_y;
-  assign cell = {row, col};
+  wire [9:0] dh = h - 10'd192;
+  wire [9:0] dv = v - 10'd96;
+  wire [5:0] lx = dh[5:0];
+  wire [5:0] ly = dv[5:0];
+  assign cell_idx = {dv[7:6], dh[7:6]};
 
-  wire in_board  = (h >= 10'd128) && (h < 10'd512) && (v >= 10'd24) && (v < 10'd408);
-  wire grid      = (lx < 10'd2) || (ly < 10'd2) || (h >= 10'd510) || (v >= 10'd406);
-  wire robot_px  = (cell == robot) && (lx >= 10'd30) && (lx < 10'd66) && (ly >= 10'd30) && (ly < 10'd66);
-  wire is_goal   = (cell == goal);
-  wire inner     = (lx >= 10'd28) && (lx < 10'd68) && (ly >= 10'd28) && (ly < 10'd68);
-  wire ring      = (lx >= 10'd16) && (lx < 10'd80) && (ly >= 10'd16) && (ly < 10'd80) && !inner;
-  wire is_wall   = walls[cell];
-  wire in_bar    = (v >= 10'd424) && (v < 10'd448) && (h >= 10'd64) && (h < 10'd568);
-  wire [9:0] bar_x   = h - 10'd64;
-  wire [9:0] bar_len = {1'b0, last_len, 3'b000};
-  wire bar_fill  = (bar_x < bar_len);
+  wire in_board  = (dh[9:8] == 2'd0) && (dv[9:8] == 2'd0);
+  wire grid      = (lx < 6'd2) || (ly < 6'd2) || (dh[7:1] == 7'h7F) || (dv[7:1] == 7'h7F);
+  wire robot_px  = (cell_idx == robot) && (lx >= 6'd20) && (lx < 6'd44) && (ly >= 6'd20) && (ly < 6'd44);
+  wire is_goal   = (cell_idx == goal);
+  wire inner     = (lx >= 6'd18) && (lx < 6'd46) && (ly >= 6'd18) && (ly < 6'd46);
+  wire ring      = (lx >= 6'd10) && (lx < 6'd54) && (ly >= 6'd10) && (ly < 6'd54) && !inner;
+  wire is_wall   = walls[cell_idx];
+  wire in_bar    = (dv[9:4] == 6'd18) && (dh[9:8] == 2'd0);  // v in [384, 400), h in [192, 448)
+  wire bar_fill  = (dh[7:0] < {last_len, 2'b00});
 
   always @(*) begin
     {r, g, b} = 6'b00_00_00;
@@ -416,10 +412,10 @@ module rr_render (
         else if (robot_px)       {r, g, b} = explored ? 6'b11_00_11 : 6'b11_11_11;
         else if (is_goal)        {r, g, b} = ring ? 6'b11_11_00 : 6'b00_11_00;
         else if (is_wall)        {r, g, b} = 6'b10_01_00;
-        else if (val == 5'd0)    {r, g, b} = 6'b00_00_01;
-        else if (val < 5'd8)     {r, g, b} = 6'b00_01_01;
-        else if (val < 5'd16)    {r, g, b} = 6'b00_01_10;
-        else if (val < 5'd24)    {r, g, b} = 6'b00_10_11;
+        else if (val == 4'd0)    {r, g, b} = 6'b00_00_01;
+        else if (val < 4'd4)     {r, g, b} = 6'b00_01_01;
+        else if (val < 4'd8)     {r, g, b} = 6'b00_01_10;
+        else if (val < 4'd12)    {r, g, b} = 6'b00_10_11;
         else                     {r, g, b} = 6'b01_11_11;
       end else if (in_bar) begin
         {r, g, b} = bar_fill ? 6'b11_01_00 : 6'b01_01_01;

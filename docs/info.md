@@ -15,18 +15,18 @@ VGA monitor.
 
 ![VGA output after learning](robot_vga.png)
 
-**Learning (value-based reinforcement learning).** The chip keeps a table with one 5-bit value per cell. On every
+**Learning (value-based reinforcement learning).** The chip keeps a table with one 4-bit value per cell. On every
 step it looks one move ahead in the four directions (north, south, east, west):
 
-- moving into the goal is worth 31 (the reward);
+- moving into the goal is worth 15 (the reward);
 - moving into any other cell is worth 7/8 of that cell's value (discount factor, computed as `v - v/8`);
 - hitting a wall or the border keeps the robot in place.
 
 The value of the current cell becomes the best of the four (a Bellman backup, as in Real-Time Dynamic Programming),
 and the robot moves in that best direction. One time in eight it takes a random direction instead (exploration,
-drawn from a 16-bit LFSR). When it reaches the goal, or after 63 steps, a new episode starts from a random free
-cell. Values spread out from the goal and the episodes get shorter: in simulation, the average episode goes from
-about 30 steps to about 4 on the empty map.
+drawn from a 12-bit LFSR). When it reaches the goal, or after 63 steps, a new episode starts from a random free
+cell. Values spread out from the goal and the episodes get shorter: in simulation, after learning the average episode is
+3.4 steps on the empty map (shortest path 3.2), about 10 times shorter than a random walk.
 
 **Picture (640x480 @ 60 Hz).**
 
