@@ -1,7 +1,7 @@
 # Tiny Tapeout project information
 project:
   title:        "Robot que aprende a navegar (RL + VGA)"      # Project title
-  author:       "LuisAngelFierro"      # Your name
+  author:       "Luis Angel Fierro Luna, Rafael Enrique García Muñoz"      # Your name
   discord:      ""      # Your discord username, for communication and automatically assigning you a Tapeout role (optional)
   description:  "A robot learns by reinforcement to reach a goal in a 4x4 maze and shows its learned value map live on VGA"      # One line description of what your project does
   language:     "Verilog" # other examples include SystemVerilog, Amaranth, VHDL, etc
