@@ -2,7 +2,7 @@
 #   yosys -s tools/area_estimate.ys
 # Compare "Chip area" with ~34,500 um2, the synthesis area that fills a 1x1 GF tile (median of real TT GF projects).
 read_verilog src/project.v
-synth -top tt_um_luisangelfierro_robot_rl -flatten
+synth -top tt_um_luisangelfierro_robot_rl_itap -flatten
 dfflibmap -liberty tools/gf180_mini.lib
 abc -liberty tools/gf180_mini.lib
 opt_clean

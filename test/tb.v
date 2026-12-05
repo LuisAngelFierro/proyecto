@@ -28,7 +28,7 @@ module tb ();
 `endif
 
   // Robot that learns to navigate:
-  tt_um_luisangelfierro_robot_rl user_project (
+  tt_um_luisangelfierro_robot_rl_itap user_project (
 
       // Include power ports for the Gate Level test:
 `ifdef GL_TEST

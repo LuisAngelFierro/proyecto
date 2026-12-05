@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0
-"""Bit-exact reference model of tt_um_luisangelfierro_robot_rl.
+"""Bit-exact reference model of tt_um_luisangelfierro_robot_rl_itap.
 
 The chip contains a 4x4 grid world, a robot and a learning core. Every time the
 step trigger fires, the core does one of two things:
